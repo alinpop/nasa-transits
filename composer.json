@@ -8,13 +8,24 @@
             "AlinPop\\NasaTransits\\": "src/"
         }
     },
+  "autoload-dev": {
+    "psr-4": {
+      "AlinPop\\NasaTransit\\Tests\\": "tests/"
+    }
+  },
     "authors": [
         {
             "name": "Alin Pop"
         }
     ],
-    "require": {},
+    "require": {
+        "php": "^8.5",
+        "psr/http-client": "^1.0",
+        "psr/http-factory": "^1.1"
+    },
     "require-dev": {
-        "phpunit/phpunit": "^13.5"
+        "phpunit/phpunit": "^13.5",
+        "guzzlehttp/guzzle": "^8.7",
+        "phpstan/phpstan": "^2.4"
     }
 }
