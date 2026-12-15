@@ -1,4 +1,5 @@
 composer.lock
 docker-compose.override.yaml
 
+.vscode
 /vendor/

@@ -16,5 +16,12 @@ Use the official JPL documentation as the source of truth:
 2. Check the current JPL documentation for the endpoint, request parameters, supported values, response format, units, and time conventions relevant to the change. Do not infer API behavior from old examples or undocumented defaults.
 3. Keep request construction and response handling consistent with the library's existing design. Handle API errors and unexpected responses explicitly; do not silently substitute plausible-looking data.
 4. Prefer deterministic tests using fixtures or mocked HTTP responses. Cover the changed behavior and relevant invalid, empty, or error responses without relying on a live Horizons request, unless live verification is specifically requested.
-5. Validate the change using the repository's Docker environment. Before a common task, check for a suitable Makefile target. Use it if it runs inside the repository's Docker container; otherwise run the equivalent command through the `app` service defined in `docker-compose.yaml`, for example `docker compose run --rm app <command>`. Do not run PHP, Composer, or PHP tests directly on the host or in a different image.
+5. Validate the change using the repository's Docker environment. Before a common task, check for a suitable Makefile target. Use `make phpstan` for static analysis of `src/`, `make test` for unit tests, and `make e2e-test` only for explicitly requested live E2E validation. Otherwise run the equivalent command through the `app` service defined in `docker-compose.yaml`, for example `docker compose run --rm app <command>`. Do not run PHP, Composer, or PHP tests directly on the host or in a different image.
 6. Follow the repository's PSR-12 style and Composer PSR-4 autoload mappings. Keep changes focused and update user-facing documentation when behavior or usage changes.
+
+## This library
+
+- `TransitClient::getPositions()` accepts `DateTimeInterface` values and sends them to Horizons in UTC.
+- Preserve the supported planet ID mapping and positive whole-number period validation.
+- Preserve geocentric ecliptic output semantics: this library returns the raw Horizons JSON and does not convert coordinates to a sidereal zodiac.
+- Unit tests should mock `Psr\Http\Client\ClientInterface` and `Psr\Http\Message\RequestFactoryInterface`; tests under `tests/E2E/` may use Guzzle live, but must remain opt-in through `NASA_HORIZONS_E2E=1`.
