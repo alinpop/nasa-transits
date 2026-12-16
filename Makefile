@@ -5,16 +5,16 @@ build:
 	docker compose build
 
 composer:
-	docker run --rm --interactive --tty \
+	docker run --rm \
 	--volume $$PWD:/app \
 	--user $(HOST_UID):$(HOST_GID) \
-	composer ${ARGS}
+	composer:2 ${ARGS}
 
-install: 
-	make composer ARGS=install
+install:
+	$(MAKE) composer ARGS="install --no-interaction --prefer-dist"
 
 composer-validate:
-	docker compose run --rm app composer validate --strict
+	$(MAKE) composer ARGS="validate --strict"
 
 test:
 	docker compose run --rm app vendor/bin/phpunit \
