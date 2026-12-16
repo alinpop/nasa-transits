@@ -1,6 +1,6 @@
 <?php declare(strict_types=1);
 
-namespace AlinPop\NasaTransit\Tests\Client;
+namespace AlinPop\NasaTransit\Tests\Unit\Client;
 
 use AlinPop\NasaTransits\Client\TransitClient;
 use DateTimeImmutable;

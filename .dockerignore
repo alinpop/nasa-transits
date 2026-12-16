@@ -1,3 +1,5 @@
+.phpunit.cache
+.vscode
 .git
 .github
 vendor

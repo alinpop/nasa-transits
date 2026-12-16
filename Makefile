@@ -1,18 +1,30 @@
+export HOST_UID=$(shell id -u)
+export HOST_GID=$(shell id -g)
+
+build:
+	docker compose build
 
 composer:
-	docker run --rm --interactive --tty \
+	docker run --rm \
 	--volume $$PWD:/app \
-	--user $$(id -u):$$(id -g) \
-	composer ${ARGS}
+	--user $(HOST_UID):$(HOST_GID) \
+	composer:2 ${ARGS}
 
-install: 
-	make composer ARGS=install
+install:
+	$(MAKE) composer ARGS="install --no-interaction --prefer-dist"
+
+composer-validate:
+	$(MAKE) composer ARGS="validate --strict"
 
 test:
-	docker compose run --rm app vendor/bin/phpunit tests/Client
+	docker compose run --rm -e XDEBUG_MODE=coverage app vendor/bin/phpunit \
+		-d memory_limit=-1 \
+		--coverage-text --only-summary-for-coverage-text
 
 e2e-test:
-	docker compose run --rm -e NASA_HORIZONS_E2E=1 app vendor/bin/phpunit tests/E2E
+	docker compose run --rm -e NASA_HORIZONS_E2E=1 app vendor/bin/phpunit \
+		-d memory_limit=-1 \
+		tests/E2E
 
 phpstan:
-	docker compose run --rm app vendor/bin/phpstan analyse src
+	docker compose run --rm app vendor/bin/phpstan analyse -l 10 src
