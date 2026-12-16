@@ -8,15 +8,31 @@ Reading data from **NASA JPL Horizons API**.
 
 Supported astrological bodies are Sun, Moon, Mercury, Venus, Mars, Jupiter, Saturn, Uranus, Neptune, and Pluto. The returned ecliptic-of-date coordinates are not converted to a sidereal zodiac.
 
-The client uses injected PSR-18 and PSR-17 implementations and validates HTTP status, JSON syntax, and the expected Horizons response shape:
+The client uses injected PSR-18 and PSR-17 implementations.
+Here is a sample code using the Guzzle library as an http client:
 
 ```php
-$ephemeris = $transitClient->getPositions(
-    new DateTimeImmutable('2026-01-01T00:00:00+00:00'),
-    new DateTimeImmutable('2026-01-02T00:00:00+00:00'),
-    'Pluto',
-    '1 hour',
-);
+<?php declare(strict_types=1);
+
+use AlinPop\NasaTransits\Client\TransitClient;
+use GuzzleHttp\Client;
+use GuzzleHttp\Psr7\HttpFactory;
+
+include __DIR__ . './vendor/autoload.php';
+
+$httpClient = new Client([
+    'connect_timeout' => 10,
+    'timeout' => 30,
+]);
+
+$transitClient = new TransitClient($httpClient, new HttpFactory());
+$utc = new \DateTimeZone('UTC');
+$startTime = new \DateTimeImmutable('2012-12-12 07:40:00', $utc);
+$endTime = new \DateTimeImmutable('2012-12-12 10:40:00', $utc);
+
+$data = $transitClient->getPositions($startTime, $endTime, 'Moon', '1 hour');
+
+echo str_replace('\n', "\n", $data);
 ```
 
 ## End-to-end test
@@ -26,3 +42,22 @@ The live Horizons test is opt-in. Run it in the project container with:
 ```sh
 make e2e-test
 ```
+
+# License
+
+This library’s source code is licensed under the MIT License. Ephemeris data is retrieved from 
+the NASA/JPL Horizons System; the MIT License does not apply to that data. 
+See the [Horizons documentation](https://ssd-api.jpl.nasa.gov/doc/horizons.html) 
+for information about the service.
+
+## NASA API Service - Fair Use Policy
+ - You agree to limit requests to those reasonably necessary for your application or use case. Automated processes must not make unnecessarily frequent, repetitive, or redundant requests. Where practical, applications should cache and reuse results rather than repeatedly requesting unchanged or predictably changing data.
+ - You agree to submit only one API request at a time (no simultaneous requests).
+ - You agree to configure automated processes to appropriately handle errors, rate limits, and service unavailability, including by backing off or reducing request rates rather than repeatedly retrying failed requests.
+ - Applications making automated connections must provide a valid, application-specific User-Agent request header that includes correct product name, version, and contact information.
+ - JPL may rate-limit, throttle, or block access that places an unreasonable load on the service or is inconsistent with this Fair Use Policy. If these restrictions affect a legitimate use, please contact us for assistance; we may be able to suggest a more efficient way to obtain the needed data.
+ - You may not embed these APIs in your website (per NASA CORS policy).
+ - You understand that API data formats can change without notice.
+ - You should always check the version field in the API output to detect any change (in which case, you should come back to this site to see what, if anything, in the data format/output changed).
+ - You understand that there is no guarantee any particular API will be available indefinitely.
+ - You understand that this service is made available on a best effort basis.

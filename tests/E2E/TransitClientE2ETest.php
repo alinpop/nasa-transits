@@ -32,15 +32,11 @@ final class TransitClientE2ETest extends TestCase
         $startTime = new DateTimeImmutable('2025-01-01 00:00:00', $utc);
         $endTime = new DateTimeImmutable('2025-01-01 02:00:00', $utc);
 
-        $json = $transitClient->getPositions($startTime, $endTime, 'Pluto', '1 hour');
-        $payload = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+        $payload = $transitClient->getPositions($startTime, $endTime, 'Pluto', '1 hour');
 
-        self::assertIsArray($payload);
-        self::assertArrayHasKey('result', $payload);
-        self::assertIsString($payload['result']);
-        self::assertStringContainsString('ObsEcLon', $payload['result']);
-        self::assertStringContainsString('ObsEcLat', $payload['result']);
-        self::assertStringContainsString('$$SOE', $payload['result']);
-        self::assertStringContainsString('$$EOE', $payload['result']);
+        self::assertStringContainsString('ObsEcLon', $payload);
+        self::assertStringContainsString('ObsEcLat', $payload);
+        self::assertStringContainsString('$$SOE', $payload);
+        self::assertStringContainsString('$$EOE', $payload);
     }
 }

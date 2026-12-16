@@ -128,6 +128,7 @@ class TransitClient
             in_array($unit, ['day', 'days'], true) => 'day',
             in_array($unit, ['month', 'months'], true) => 'month',
             in_array($unit, ['year', 'years'], true) => 'year',
+            default => throw new \InvalidArgumentException("Period cannot be processed"),
         };
 
         return $matches[1] . ' ' . $horizonsUnit;

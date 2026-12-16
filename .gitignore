@@ -1,5 +1,6 @@
 composer.lock
 docker-compose.override.yaml
 
+.phpunit.cache
 .vscode
 /vendor/
