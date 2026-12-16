@@ -17,7 +17,7 @@ composer-validate:
 	$(MAKE) composer ARGS="validate --strict"
 
 test:
-	docker compose run --rm app vendor/bin/phpunit \
+	docker compose run --rm -e XDEBUG_MODE=coverage app vendor/bin/phpunit \
 		-d memory_limit=-1 \
 		--coverage-text --only-summary-for-coverage-text
 
