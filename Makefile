@@ -1,3 +1,5 @@
+.PHONY: build composer install composer-validate test e2e-test phpstan run-checks
+
 export HOST_UID=$(shell id -u)
 export HOST_GID=$(shell id -g)
 
@@ -28,3 +30,5 @@ e2e-test:
 
 phpstan:
 	docker compose run --rm app vendor/bin/phpstan analyse -l 10 src
+
+run-checks: composer-validate phpstan test

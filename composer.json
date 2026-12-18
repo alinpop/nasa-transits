@@ -1,6 +1,6 @@
 {
     "name": "alinpop/nasa-transits",
-    "description": "Get planet transits from NASA JPL Horizons API",
+    "description": "Get target body transits from NASA JPL Horizons API",
     "type": "library",
     "license": "MIT",
     "autoload": {

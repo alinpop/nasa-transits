@@ -2,23 +2,39 @@
 
 Reading data from **NASA JPL Horizons API**.
 
-## Planet positions
+## Target body positions
 
-`TransitClient::getPositions()` returns the `result` text field from the JPL Horizons JSON response. That text contains an observer ephemeris for geocentric ecliptic longitude and latitude (quantity `31`). Supply start and end times as `DateTimeInterface` values; they are converted to UTC before being sent to Horizons. The end time must be later than the start time. The period is a positive whole number of minutes, hours, days, months, or years (for example, `1 hour`).
+`TransitClient::getRawTransits()` returns the `result` text field from the JPL Horizons JSON response. That text contains an observer ephemeris for ecliptic longitude and latitude (quantity `31`) from the Earth geocentric center (`500@399`). Supply start and end times as `DateTimeInterface` values; they are converted to UTC before being sent to Horizons. The end time must be later than the start time. The period is a positive whole number of minutes, hours, days, months, or years (for example, `1 hour`).
 
-Supported astrological bodies are Sun, Moon, Mercury, Venus, Mars, Jupiter, Saturn, Uranus, Neptune, and Pluto. The returned ecliptic-of-date coordinates are not converted to a sidereal zodiac.
+Supported astrological target bodies are Sun, Moon, Mercury, Venus, Mars, Jupiter, Saturn, Uranus, Neptune, and Pluto. The returned ecliptic-of-date coordinates are not converted to a sidereal zodiac.
+
+The optional `center` and `quantities` arguments override the geocentric center and quantity defaults. The public classes are in the `AlinPop\NasaTransits` namespace, and target body names resolve through `TargetBody::fromName()`.
 
 The client uses injected PSR-18 and PSR-17 implementations.
+
+| Target body | Horizons ID |
+| --- | --- |
+| Sun | `10` |
+| Moon | `301` |
+| Mercury | `199` |
+| Venus | `299` |
+| Mars | `499` |
+| Jupiter | `599` |
+| Saturn | `699` |
+| Uranus | `799` |
+| Neptune | `899` |
+| Pluto | `999` |
+
 Here is a sample code using the Guzzle library as an http client:
 
 ```php
 <?php declare(strict_types=1);
 
-use AlinPop\NasaTransits\Client\TransitClient;
+use AlinPop\NasaTransits\TransitClient;
 use GuzzleHttp\Client;
 use GuzzleHttp\Psr7\HttpFactory;
 
-include __DIR__ . './vendor/autoload.php';
+include __DIR__ . '/vendor/autoload.php';
 
 $httpClient = new Client([
     'connect_timeout' => 10,
@@ -30,9 +46,9 @@ $utc = new \DateTimeZone('UTC');
 $startTime = new \DateTimeImmutable('2012-12-12 07:40:00', $utc);
 $endTime = new \DateTimeImmutable('2012-12-12 10:40:00', $utc);
 
-$data = $transitClient->getPositions($startTime, $endTime, 'Moon', '1 hour');
+$data = $transitClient->getRawTransits($startTime, $endTime, 'Moon', '1 hour');
 
-echo str_replace('\n', "\n", $data);
+echo $data;
 ```
 
 ## End-to-end test
@@ -43,11 +59,18 @@ The live Horizons test is opt-in. Run it in the project container with:
 make e2e-test
 ```
 
+Run the normal unit suite and static analysis with:
+
+```sh
+make test
+make phpstan
+```
+
 # License
 
-This library’s source code is licensed under the MIT License. Ephemeris data is retrieved from 
-the NASA/JPL Horizons System; the MIT License does not apply to that data. 
-See the [Horizons documentation](https://ssd-api.jpl.nasa.gov/doc/horizons.html) 
+This library’s source code is licensed under the MIT License. Ephemeris data is retrieved from
+the NASA/JPL Horizons System; the MIT License does not apply to that data.
+See the [Horizons documentation](https://ssd-api.jpl.nasa.gov/doc/horizons.html)
 for information about the service.
 
 ## NASA API Service - Fair Use Policy

@@ -1,8 +1,8 @@
 <?php declare(strict_types=1);
 
-namespace AlinPop\NasaTransit\Tests\Unit\Client;
+namespace AlinPop\NasaTransit\Tests\Unit;
 
-use AlinPop\NasaTransits\Client\TransitClient;
+use AlinPop\NasaTransits\TransitClient;
 use DateTimeImmutable;
 use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
@@ -58,7 +58,7 @@ final class TransitClientTest extends TestCase
             ->willReturn($response);
 
         $client = new TransitClient($httpClient, $requestFactory);
-        $result = $client->getPositions(
+        $result = $client->getRawTransits(
             new DateTimeImmutable('2026-01-15T12:30:45+02:00'),
             new DateTimeImmutable('2026-01-15T14:30:45+02:00'),
             'Mercury',
@@ -69,13 +69,13 @@ final class TransitClientTest extends TestCase
         self::assertSame($resultArray['result'], $result);
     }
 
-    public function testRejectsUnsupportedPlanetNames(): void
+    public function testRejectsUnsupportedTargetBodyNames(): void
     {
         $client = $this->createTransitClient(new Response(200));
 
         $this->expectException(InvalidArgumentException::class);
 
-        $client->getPositions(
+        $client->getRawTransits(
             new DateTimeImmutable('2026-01-01'),
             new DateTimeImmutable('2026-01-02'),
             'Earth',
@@ -89,12 +89,119 @@ final class TransitClientTest extends TestCase
 
         $this->expectException(InvalidArgumentException::class);
 
-        $client->getPositions(
+        $client->getRawTransits(
             new DateTimeImmutable('2026-01-01'),
             new DateTimeImmutable('2026-01-02'),
             'Sun',
             '0 hours',
         );
+    }
+
+    public function testRejectsAnEqualOrReversedTimeRange(): void
+    {
+        $client = $this->createTransitClient(new Response(200));
+        $time = new DateTimeImmutable('2026-01-01');
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('start time must be before');
+
+        $client->getRawTransits(
+            $time,
+            $time,
+            'Sun',
+            '1 day',
+        );
+    }
+
+    public function testSupportsCustomCenterAndQuantities(): void
+    {
+        $body = '{"result":"custom ephemeris"}';
+        $response = new Response(200, [], Utils::streamFor($body));
+        $requestFactory = $this->createMock(RequestFactoryInterface::class);
+        $requestFactory
+            ->expects(self::once())
+            ->method('createRequest')
+            ->with(
+                'GET',
+                self::callback(function (string $uri): bool {
+                    parse_str((string) parse_url($uri, PHP_URL_QUERY), $parameters);
+                    self::assertSame('10', $parameters['COMMAND']);
+                    self::assertSame('@sun', $parameters['CENTER']);
+                    self::assertSame('1,9,31', $parameters['QUANTITIES']);
+                    self::assertSame('2 day', $parameters['STEP_SIZE']);
+
+                    return true;
+                }),
+            )
+            ->willReturnCallback(
+                static fn (string $method, string $uri): RequestInterface => new Request($method, $uri),
+            );
+
+        $httpClient = $this->createStub(ClientInterface::class);
+        $httpClient->method('sendRequest')->willReturn($response);
+
+        $client = new TransitClient($httpClient, $requestFactory);
+
+        self::assertSame(
+            'custom ephemeris',
+            $client->getRawTransits(
+                new DateTimeImmutable('2026-01-01'),
+                new DateTimeImmutable('2026-01-05'),
+                'sUn',
+                '2 days',
+                '@sun',
+                '1,9,31',
+            ),
+        );
+    }
+
+    public function testNormalizesSupportedPeriodAliases(): void
+    {
+        $periods = [
+            '2 mins' => '2 min',
+            '3 hr' => '3 hour',
+            '4 days' => '4 day',
+            '5 month' => '5 month',
+            '6 years' => '6 year',
+        ];
+
+        foreach ($periods as $input => $expected) {
+            $body = '{"result":"ephemeris"}';
+            $requestFactory = $this->createMock(RequestFactoryInterface::class);
+            $requestFactory
+                ->expects(self::once())
+                ->method('createRequest')
+                ->with(
+                    'GET',
+                    self::callback(
+                        function (string $uri) use ($expected): bool {
+                            parse_str((string) parse_url($uri, PHP_URL_QUERY), $parameters);
+                            self::assertSame($expected, $parameters['STEP_SIZE']);
+
+                            return true;
+                        },
+                    ),
+                )
+                ->willReturnCallback(
+                    static fn (string $method, string $uri): RequestInterface => new Request($method, $uri),
+                );
+
+            $httpClient = $this->createStub(ClientInterface::class);
+            $httpClient
+                ->method('sendRequest')
+                ->willReturn(new Response(200, [], Utils::streamFor($body)));
+
+            $client = new TransitClient($httpClient, $requestFactory);
+            self::assertSame(
+                'ephemeris',
+                $client->getRawTransits(
+                    new DateTimeImmutable('2026-01-01'),
+                    new DateTimeImmutable('2026-01-02'),
+                    'Sun',
+                    $input,
+                ),
+            );
+        }
     }
 
     public function testThrowsForHttpErrors(): void
@@ -104,7 +211,7 @@ final class TransitClientTest extends TestCase
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('HTTP status 503');
 
-        $client->getPositions(
+        $client->getRawTransits(
             new DateTimeImmutable('2026-01-01'),
             new DateTimeImmutable('2026-01-02'),
             'Moon',
@@ -123,7 +230,7 @@ final class TransitClientTest extends TestCase
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('Horizons API error: invalid request');
 
-        $client->getPositions(
+        $client->getRawTransits(
             new DateTimeImmutable('2026-01-01'),
             new DateTimeImmutable('2026-01-02'),
             'Pluto',
@@ -138,7 +245,7 @@ final class TransitClientTest extends TestCase
         $this->expectException(UnexpectedValueException::class);
         $this->expectExceptionMessage('invalid JSON');
 
-        $client->getPositions(
+        $client->getRawTransits(
             new DateTimeImmutable('2026-01-01'),
             new DateTimeImmutable('2026-01-02'),
             'Pluto',
@@ -157,7 +264,7 @@ final class TransitClientTest extends TestCase
         $this->expectException(UnexpectedValueException::class);
         $this->expectExceptionMessage('unexpected JSON response');
 
-        $client->getPositions(
+        $client->getRawTransits(
             new DateTimeImmutable('2026-01-01'),
             new DateTimeImmutable('2026-01-02'),
             'Pluto',
