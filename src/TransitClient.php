@@ -1,12 +1,13 @@
 <?php declare(strict_types=1);
 
-namespace AlinPop\NasaTransits\Client;
+namespace AlinPop\NasaTransits;
 
 use DateTimeImmutable;
 use DateTimeInterface;
 use DateTimeZone;
 use InvalidArgumentException;
 use JsonException;
+use Psr\Http\Client\ClientExceptionInterface;
 use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\RequestFactoryInterface;
 use RuntimeException;
@@ -16,61 +17,56 @@ class TransitClient
 {
     private const API_URL = 'https://ssd.jpl.nasa.gov/api/horizons.api';
 
-    private const PLANET_IDS = [
-        'sun' => '10',
-        'moon' => '301',
-        'mercury' => '199',
-        'venus' => '299',
-        'mars' => '499',
-        'jupiter' => '599',
-        'saturn' => '699',
-        'uranus' => '799',
-        'neptune' => '899',
-        'pluto' => '999',
-    ];
-
     public function __construct(
         private readonly ClientInterface $httpClient,
         private readonly RequestFactoryInterface $requestFactory,
+        private readonly string $apiUrl = self::API_URL,
     ) {
     }
 
-    public function getPositions(
+    public function getRawTransits(
         DateTimeInterface $startTime,
         DateTimeInterface $endTime,
-        string $planetName,
+        string $targetBodyName,
         string $period,
+        string $center = '500@399',
+        string $quantities = '31',
     ): string {
         if ($startTime >= $endTime) {
             throw new InvalidArgumentException('The start time must be before the end time.');
         }
 
-        $planetId = self::PLANET_IDS[strtolower(trim($planetName))] ?? null;
+        $targetBody = TargetBody::fromName($targetBodyName);
 
-        if ($planetId === null) {
-            throw new InvalidArgumentException("Unsupported planet name: {$planetName}.");
+        if ($targetBody === null) {
+            throw new InvalidArgumentException("Unsupported target body name: {$targetBodyName}.");
         }
 
         $parameters = [
             'format' => 'json',
-            'COMMAND' => $planetId,
+            'COMMAND' => $targetBody->value,
             'OBJ_DATA' => 'NO',
             'MAKE_EPHEM' => 'YES',
             'EPHEM_TYPE' => 'OBSERVER',
-            'CENTER' => '500@399',
+            'CENTER' => $center,
             'START_TIME' => $this->formatTime($startTime),
             'STOP_TIME' => $this->formatTime($endTime),
             'STEP_SIZE' => $this->formatPeriod($period),
             'TIME_TYPE' => 'UT',
             'TIME_DIGITS' => 'SECONDS',
-            'QUANTITIES' => '31',
+            'QUANTITIES' => $quantities,
         ];
 
-        $uri = self::API_URL . '?' . http_build_query($parameters, '', '&', PHP_QUERY_RFC3986);
+        $uri = $this->apiUrl . '?' . http_build_query($parameters, '', '&', PHP_QUERY_RFC3986);
         $request = $this->requestFactory->createRequest('GET', $uri);
-        $response = $this->httpClient->sendRequest($request);
-        $statusCode = $response->getStatusCode();
 
+        try {
+            $response = $this->httpClient->sendRequest($request);
+        } catch (ClientExceptionInterface $exception) {
+            throw new RuntimeException('Failed to communicate with Horizons API.', previous: $exception);
+        }
+
+        $statusCode = $response->getStatusCode();
         if ($statusCode < 200 || $statusCode >= 300) {
             throw new RuntimeException("Horizons API returned HTTP status {$statusCode}.");
         }

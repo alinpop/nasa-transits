@@ -2,11 +2,12 @@
 
 - This PHP library reads data from the NASA JPL Horizons API. Use the official JPL documentation as the source of truth for API behavior.
 - The public library namespace is `AlinPop\NasaTransits`; development tests use `AlinPop\NasaTransit\Tests`.
-- `TransitClient` depends on PSR-18 `ClientInterface` and PSR-17 `RequestFactoryInterface`, not on a concrete HTTP implementation.
-- `TransitClient::getPositions()` accepts `DateTimeInterface` start/end values, converts them to UTC, and requests a `500@399` (Earth geocentric) observer ephemeris with quantity `31` (observer-centered ecliptic longitude and latitude).
-- `getPositions()` validates that the start time precedes the end time, normalizes supported planet names case-insensitively, and accepts only positive whole-number periods in minutes, hours, days, months, or years.
+- `AlinPop\NasaTransits\TransitClient` depends on PSR-18 `ClientInterface` and PSR-17 `RequestFactoryInterface`, not on a concrete HTTP implementation.
+- `TargetBody` is a string-backed enum in the public namespace. It provides the supported target body IDs and resolves names case-insensitively through `TargetBody::fromName()`.
+- `TransitClient::getRawTransits()` accepts `DateTimeInterface` start/end values, converts them to UTC, and defaults to a `500@399` (Earth geocentric) observer ephemeris with quantity `31` (observer-centered ecliptic longitude and latitude). The optional `center` and `quantities` parameters override those defaults.
+- `getRawTransits()` validates that the start time precedes the end time, normalizes supported target body names case-insensitively, and accepts only positive whole-number periods in minutes, hours, days, months, or years.
 - The public method returns the string in the Horizons JSON payload's `result` field, not the entire JSON response or a parsed zodiac coordinate. It throws on HTTP/API failures and unexpected or invalid responses.
-- Preserve the supported planet ID mapping: Sun `10`, Moon `301`, Mercury `199`, Venus `299`, Mars `499`, Jupiter `599`, Saturn `699`, Uranus `799`, Neptune `899`, and Pluto `999`.
+- Preserve the supported target body ID mapping: Sun `10`, Moon `301`, Mercury `199`, Venus `299`, Mars `499`, Jupiter `599`, Saturn `699`, Uranus `799`, Neptune `899`, and Pluto `999`.
 
 # PHP coding standards
 
@@ -22,3 +23,4 @@
 - Use deterministic mocked PSR-18 responses for unit tests. Cover successful responses, HTTP/API errors, invalid JSON, unexpected shapes, and invalid public parameters.
 - Keep live NASA JPL Horizons tests separate under `tests/E2E/` and opt them in explicitly (for example, with `NASA_HORIZONS_E2E=1`). Do not require network access for the normal unit suite.
 - Use `make test` for the unit suite, `make phpstan` for static analysis of `src/`, and `make e2e-test` only when explicitly running the live suite.
+- Use `make composer-validate` for Composer metadata and `make run-checks` for the normal validation set.

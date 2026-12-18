@@ -2,7 +2,7 @@
 
 namespace AlinPop\NasaTransit\Tests\E2E;
 
-use AlinPop\NasaTransits\Client\TransitClient;
+use AlinPop\NasaTransits\TransitClient;
 use DateTimeImmutable;
 use DateTimeZone;
 use GuzzleHttp\Client;
@@ -32,7 +32,7 @@ final class TransitClientE2ETest extends TestCase
         $startTime = new DateTimeImmutable('2025-01-01 00:00:00', $utc);
         $endTime = new DateTimeImmutable('2025-01-01 02:00:00', $utc);
 
-        $payload = $transitClient->getPositions($startTime, $endTime, 'Pluto', '1 hour');
+        $payload = $transitClient->getRawTransits($startTime, $endTime, 'Pluto', '1 hour');
 
         self::assertStringContainsString('ObsEcLon', $payload);
         self::assertStringContainsString('ObsEcLat', $payload);
