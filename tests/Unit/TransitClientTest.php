@@ -3,17 +3,17 @@
 namespace AlinPop\NasaTransit\Tests\Unit;
 
 use AlinPop\NasaTransits\TransitClient;
+use AlinPop\NasaTransits\Exception\HorizonsApiException;
+use AlinPop\NasaTransits\Exception\HorizonsResponseException;
+use AlinPop\NasaTransits\Exception\InvalidTransitRequestException;
 use DateTimeImmutable;
 use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
 use GuzzleHttp\Psr7\Utils;
-use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\RequestFactoryInterface;
 use Psr\Http\Message\RequestInterface;
-use RuntimeException;
-use UnexpectedValueException;
 
 final class TransitClientTest extends TestCase
 {
@@ -73,7 +73,7 @@ final class TransitClientTest extends TestCase
     {
         $client = $this->createTransitClient(new Response(200));
 
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InvalidTransitRequestException::class);
 
         $client->getRawTransits(
             new DateTimeImmutable('2026-01-01'),
@@ -87,7 +87,7 @@ final class TransitClientTest extends TestCase
     {
         $client = $this->createTransitClient(new Response(200));
 
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InvalidTransitRequestException::class);
 
         $client->getRawTransits(
             new DateTimeImmutable('2026-01-01'),
@@ -102,7 +102,7 @@ final class TransitClientTest extends TestCase
         $client = $this->createTransitClient(new Response(200));
         $time = new DateTimeImmutable('2026-01-01');
 
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InvalidTransitRequestException::class);
         $this->expectExceptionMessage('start time must be before');
 
         $client->getRawTransits(
@@ -208,15 +208,20 @@ final class TransitClientTest extends TestCase
     {
         $client = $this->createTransitClient(new Response(503));
 
-        $this->expectException(RuntimeException::class);
+        $this->expectException(HorizonsApiException::class);
         $this->expectExceptionMessage('HTTP status 503');
 
-        $client->getRawTransits(
-            new DateTimeImmutable('2026-01-01'),
-            new DateTimeImmutable('2026-01-02'),
-            'Moon',
-            '1 day',
-        );
+        try {
+            $client->getRawTransits(
+                new DateTimeImmutable('2026-01-01'),
+                new DateTimeImmutable('2026-01-02'),
+                'Moon',
+                '1 day',
+            );
+        } catch (HorizonsApiException $exception) {
+            self::assertSame(503, $exception->getStatusCode());
+            throw $exception;
+        }
     }
 
     public function testThrowsForHorizonsApiErrors(): void
@@ -227,7 +232,7 @@ final class TransitClientTest extends TestCase
             Utils::streamFor('{"error":"invalid request"}'),
         ));
 
-        $this->expectException(RuntimeException::class);
+        $this->expectException(HorizonsApiException::class);
         $this->expectExceptionMessage('Horizons API error: invalid request');
 
         $client->getRawTransits(
@@ -242,7 +247,7 @@ final class TransitClientTest extends TestCase
     {
         $client = $this->createTransitClient(new Response(200, [], Utils::streamFor('not JSON')));
 
-        $this->expectException(UnexpectedValueException::class);
+        $this->expectException(HorizonsResponseException::class);
         $this->expectExceptionMessage('invalid JSON');
 
         $client->getRawTransits(
@@ -261,7 +266,7 @@ final class TransitClientTest extends TestCase
             Utils::streamFor('{"signature":{"version":"1"}}'),
         ));
 
-        $this->expectException(UnexpectedValueException::class);
+        $this->expectException(HorizonsResponseException::class);
         $this->expectExceptionMessage('unexpected JSON response');
 
         $client->getRawTransits(

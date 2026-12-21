@@ -25,4 +25,8 @@
 - Use `make test` for the unit suite, `make phpstan` for static analysis of `src/`, and `make e2e-test` only when explicitly running the live suite.
 - Use `make composer-validate` for Composer metadata and `make run-checks` for the normal validation set.
 
-Codex workflow details for this project are mirrored in `codex-skills/`; use the relevant `SKILL.md` when working on PSR-1, PSR HTTP, or Horizons API changes.
+# Code review
+
+- Apply `recursive-code-review` skill to every code change. Obtain an independent review, resolve high- and medium-priority findings, and repeat review after fixes until only low-priority observations remain.
+
+
