@@ -51,6 +51,17 @@ $data = $transitClient->getRawTransits($startTime, $endTime, 'Moon', '1 hour');
 echo $data;
 ```
 
+## Exceptions
+
+`getRawTransits()` uses dedicated exception types so callers can distinguish invalid input from failures returned by or encountered while contacting Horizons:
+
+- `InvalidTransitRequestException` extends PHP's `InvalidArgumentException` for invalid dates, target names, periods, and empty overrides.
+- `HorizonsApiException` represents a non-success HTTP status or an error payload reported by Horizons. `getStatusCode()` returns the HTTP status when one was received, or `null` for a JSON API error.
+- `HorizonsConnectionException` represents a PSR-18 client failure and retains the original exception as its previous exception.
+- `HorizonsResponseException` represents invalid JSON or an unexpected response shape.
+
+The three Horizons exceptions extend `NasaTransitsException`, which is the common base for library runtime failures.
+
 ## End-to-end test
 
 The live Horizons test is opt-in. Run it in the project container with:

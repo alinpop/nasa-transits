@@ -2,16 +2,17 @@
 
 namespace AlinPop\NasaTransits;
 
+use AlinPop\NasaTransits\Exception\HorizonsApiException;
+use AlinPop\NasaTransits\Exception\HorizonsConnectionException;
+use AlinPop\NasaTransits\Exception\HorizonsResponseException;
+use AlinPop\NasaTransits\Exception\InvalidTransitRequestException;
 use DateTimeImmutable;
 use DateTimeInterface;
 use DateTimeZone;
-use InvalidArgumentException;
 use JsonException;
 use Psr\Http\Client\ClientExceptionInterface;
 use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\RequestFactoryInterface;
-use RuntimeException;
-use UnexpectedValueException;
 
 class TransitClient
 {
@@ -33,13 +34,21 @@ class TransitClient
         string $quantities = '31',
     ): string {
         if ($startTime >= $endTime) {
-            throw new InvalidArgumentException('The start time must be before the end time.');
+            throw new InvalidTransitRequestException('The start time must be before the end time.');
+        }
+
+        if (trim($center) === '') {
+            throw new InvalidTransitRequestException('The observer center must not be empty.');
+        }
+
+        if (trim($quantities) === '') {
+            throw new InvalidTransitRequestException('The quantities parameter must not be empty.');
         }
 
         $targetBody = TargetBody::fromName($targetBodyName);
 
         if ($targetBody === null) {
-            throw new InvalidArgumentException("Unsupported target body name: {$targetBodyName}.");
+            throw new InvalidTransitRequestException("Unsupported target body name: {$targetBodyName}.");
         }
 
         $parameters = [
@@ -63,12 +72,12 @@ class TransitClient
         try {
             $response = $this->httpClient->sendRequest($request);
         } catch (ClientExceptionInterface $exception) {
-            throw new RuntimeException('Failed to communicate with Horizons API.', previous: $exception);
+            throw new HorizonsConnectionException('Failed to communicate with Horizons API.', previous: $exception);
         }
 
         $statusCode = $response->getStatusCode();
         if ($statusCode < 200 || $statusCode >= 300) {
-            throw new RuntimeException("Horizons API returned HTTP status {$statusCode}.");
+            throw new HorizonsApiException("Horizons API returned HTTP status {$statusCode}.", $statusCode);
         }
 
         $body = (string) $response->getBody();
@@ -76,23 +85,23 @@ class TransitClient
         try {
             $payload = json_decode($body, true, 512, JSON_THROW_ON_ERROR);
         } catch (JsonException $exception) {
-            throw new UnexpectedValueException('Horizons API returned invalid JSON.', previous: $exception);
+            throw new HorizonsResponseException('Horizons API returned invalid JSON.', previous: $exception);
         }
 
         if (!is_array($payload)) {
-            throw new UnexpectedValueException('Horizons API returned an unexpected JSON response.');
+            throw new HorizonsResponseException('Horizons API returned an unexpected JSON response.');
         }
 
         if (array_key_exists('error', $payload)) {
             if (!is_string($payload['error'])) {
-                throw new UnexpectedValueException('Horizons API returned an invalid error response.');
+                throw new HorizonsResponseException('Horizons API returned an invalid error response.');
             }
 
-            throw new RuntimeException(sprintf('Horizons API error: %s', $payload['error']));
+            throw new HorizonsApiException(sprintf('Horizons API error: %s', $payload['error']));
         }
 
         if (!isset($payload['result']) || !is_string($payload['result'])) {
-            throw new UnexpectedValueException('Horizons API returned an unexpected JSON response.');
+            throw new HorizonsResponseException('Horizons API returned an unexpected JSON response.');
         }
 
         return $payload['result'];
@@ -112,21 +121,38 @@ class TransitClient
             $period,
             $matches,
         )) {
-            throw new InvalidArgumentException(
-                'The period must be a positive whole number of minutes, hours, days, months, or years.',
+            throw new InvalidTransitRequestException(
+                'The period must be a positive whole number of minutes, hours, days, months or years.',
             );
         }
 
-        $unit = strtolower($matches[2]);
-        $horizonsUnit = match (true) {
-            str_starts_with($unit, 'min') => 'min',
-            in_array($unit, ['hour', 'hours', 'hr', 'hrs'], true) => 'hour',
-            in_array($unit, ['day', 'days'], true) => 'day',
-            in_array($unit, ['month', 'months'], true) => 'month',
-            in_array($unit, ['year', 'years'], true) => 'year',
-            default => throw new \InvalidArgumentException("Period cannot be processed"),
-        };
+        $units = [
+            // minutes
+            'minute' => 'min', 
+            'minutes' => 'min', 
+            'min' => 'min', 
+            'mins' => 'min',
+            // hours
+            'hour' => 'hour', 
+            'hours' => 'hour', 
+            'hr' => 'hour', 
+            'hrs' => 'hour',
+            // days
+            'day' => 'day', 
+            'days' => 'day',
+            // months
+            'month' => 'month', 
+            'months' => 'month',
+            // years
+            'year' => 'year', 
+            'years' => 'year',
+        ];
 
-        return $matches[1] . ' ' . $horizonsUnit;
+        $unit = strtolower($matches[2]);
+        if (!isset($units[$unit])) {
+            throw new InvalidTransitRequestException('Unsupported period unit.');
+        }
+
+        return $matches[1] . ' ' . $units[$unit];
     }
 }
