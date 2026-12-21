@@ -36,6 +36,14 @@ class TransitClient
             throw new InvalidArgumentException('The start time must be before the end time.');
         }
 
+        if (trim($center) === '') {
+            throw new InvalidArgumentException('The observer center must not be empty.');
+        }
+
+        if (trim($quantities) === '') {
+            throw new InvalidArgumentException('The quantities parameter must not be empty.');
+        }
+
         $targetBody = TargetBody::fromName($targetBodyName);
 
         if ($targetBody === null) {
@@ -117,16 +125,19 @@ class TransitClient
             );
         }
 
-        $unit = strtolower($matches[2]);
-        $horizonsUnit = match (true) {
-            str_starts_with($unit, 'min') => 'min',
-            in_array($unit, ['hour', 'hours', 'hr', 'hrs'], true) => 'hour',
-            in_array($unit, ['day', 'days'], true) => 'day',
-            in_array($unit, ['month', 'months'], true) => 'month',
-            in_array($unit, ['year', 'years'], true) => 'year',
-            default => throw new \InvalidArgumentException("Period cannot be processed"),
-        };
+        $units = [
+            'minute' => 'min', 'minutes' => 'min', 'min' => 'min', 'mins' => 'min',
+            'hour' => 'hour', 'hours' => 'hour', 'hr' => 'hour', 'hrs' => 'hour',
+            'day' => 'day', 'days' => 'day',
+            'month' => 'month', 'months' => 'month',
+            'year' => 'year', 'years' => 'year',
+        ];
 
-        return $matches[1] . ' ' . $horizonsUnit;
+        $unit = strtolower($matches[2]);
+        if (!isset($units[$unit])) {
+            throw new InvalidArgumentException('Unsupported period unit.');
+        }
+
+        return $matches[1] . ' ' . $units[$unit];
     }
 }
