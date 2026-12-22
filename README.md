@@ -10,7 +10,7 @@ Supported astrological target bodies are Sun, Moon, Mercury, Venus, Mars, Jupite
 
 The optional `center` and `quantities` arguments override the geocentric center and quantity defaults. The public classes are in the `AlinPop\NasaTransits` namespace, and target body names resolve through `TargetBody::fromName()`.
 
-The client uses injected PSR-18 and PSR-17 implementations.
+The client uses injected PSR-18 and PSR-17 implementations. It sends `AlinPop/NasaTransits library` as the default `User-Agent`. For automated use, set the constructor's `userAgent` argument to your application's product name, version, and contact information, as required by the [NASA API Fair Use Policy](https://ssd-api.jpl.nasa.gov/).
 
 | Target body | Horizons ID |
 | --- | --- |
@@ -41,7 +41,12 @@ $httpClient = new Client([
     'timeout' => 30,
 ]);
 
-$transitClient = new TransitClient($httpClient, new HttpFactory());
+$transitClient = new TransitClient(
+    $httpClient,
+    new HttpFactory(),
+    new HttpFactory(),
+    userAgent: 'MyEphemerisApp/1.2 (+mailto:maintainer@example.org)',
+);
 $utc = new \DateTimeZone('UTC');
 $startTime = new \DateTimeImmutable('2012-12-12 07:40:00', $utc);
 $endTime = new \DateTimeImmutable('2012-12-12 10:40:00', $utc);

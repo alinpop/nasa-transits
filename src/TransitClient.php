@@ -13,15 +13,19 @@ use JsonException;
 use Psr\Http\Client\ClientExceptionInterface;
 use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\RequestFactoryInterface;
+use Psr\Http\Message\UriFactoryInterface;
 
-class TransitClient
+final class TransitClient
 {
     private const API_URL = 'https://ssd.jpl.nasa.gov/api/horizons.api';
+    private const DEFAULT_USER_AGENT = 'AlinPop/NasaTransits library';
 
     public function __construct(
         private readonly ClientInterface $httpClient,
         private readonly RequestFactoryInterface $requestFactory,
+        private readonly UriFactoryInterface $uriFactory,
         private readonly string $apiUrl = self::API_URL,
+        private readonly string $userAgent = self::DEFAULT_USER_AGENT,
     ) {
     }
 
@@ -66,8 +70,10 @@ class TransitClient
             'QUANTITIES' => $quantities,
         ];
 
-        $uri = $this->apiUrl . '?' . http_build_query($parameters, '', '&', PHP_QUERY_RFC3986);
-        $request = $this->requestFactory->createRequest('GET', $uri);
+        $uri = (new QueryParameterUriBuilder($this->uriFactory))
+            ->build($this->apiUrl, $parameters);
+        $request = $this->requestFactory->createRequest('GET', $uri)
+            ->withHeader('User-Agent', $this->userAgent);
 
         try {
             $response = $this->httpClient->sendRequest($request);

@@ -2,21 +2,82 @@
 
 namespace AlinPop\NasaTransit\Tests\Unit;
 
+use AlinPop\NasaTransits\QueryParameterUriBuilder;
 use AlinPop\NasaTransits\TransitClient;
 use AlinPop\NasaTransits\Exception\HorizonsApiException;
 use AlinPop\NasaTransits\Exception\HorizonsResponseException;
 use AlinPop\NasaTransits\Exception\InvalidTransitRequestException;
 use DateTimeImmutable;
 use GuzzleHttp\Psr7\Request;
+use GuzzleHttp\Psr7\HttpFactory;
 use GuzzleHttp\Psr7\Response;
 use GuzzleHttp\Psr7\Utils;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\RequestFactoryInterface;
 use Psr\Http\Message\RequestInterface;
+use Psr\Http\Message\UriInterface;
 
 final class TransitClientTest extends TestCase
 {
+    public function testBuildsRequestUriWithRfc3986EncodedParameters(): void
+    {
+        $uri = (new QueryParameterUriBuilder(new HttpFactory()))->build(
+            'https://example.test/horizons.api',
+            [
+                'CENTER' => 'site & observatory/+',
+                'QUANTITIES' => '1,9&31',
+            ],
+        );
+
+        self::assertSame(
+            'https://example.test/horizons.api?CENTER=site%20%26%20observatory%2F%2B&QUANTITIES=1%2C9%2631',
+            (string) $uri,
+        );
+    }
+
+    public function testMergesExistingQueryParametersAndPreservesFragment(): void
+    {
+        $uri = (new QueryParameterUriBuilder(new HttpFactory()))->build(
+            'https://example.test/horizons.api?token=keep&CENTER=old#section',
+            ['CENTER' => 'new value', 'format' => 'json'],
+        );
+
+        self::assertSame(
+            'https://example.test/horizons.api?token=keep&CENTER=new%20value&format=json#section',
+            (string) $uri,
+        );
+    }
+
+    public function testSendsLibraryUserAgentByDefault(): void
+    {
+        $requestFactory = $this->createStub(RequestFactoryInterface::class);
+        $requestFactory
+            ->method('createRequest')
+            ->willReturnCallback(
+                static fn (string $method, UriInterface $uri): RequestInterface => new Request($method, $uri),
+            );
+
+        $httpClient = $this->createMock(ClientInterface::class);
+        $httpClient
+            ->expects(self::once())
+            ->method('sendRequest')
+            ->with(self::callback(static function (RequestInterface $request): bool {
+                self::assertSame('AlinPop/NasaTransits library', $request->getHeaderLine('User-Agent'));
+
+                return true;
+            }))
+            ->willReturn(new Response(200, [], Utils::streamFor('{"result":"ephemeris"}')));
+
+        $client = new TransitClient($httpClient, $requestFactory, new HttpFactory());
+        $client->getRawTransits(
+            new DateTimeImmutable('2026-01-01'),
+            new DateTimeImmutable('2026-01-02'),
+            'Sun',
+            '1 day',
+        );
+    }
+
     public function testReturnsHorizonsEphemerisResultForGeocentricEclipticPositions(): void
     {
         $body = '{"signature":{"version":"1"},"result":"ephemeris"}';
@@ -27,7 +88,8 @@ final class TransitClientTest extends TestCase
             ->method('createRequest')
             ->with(
                 'GET',
-                self::callback(function (string $uri): bool {
+                self::callback(function (UriInterface $uri): bool {
+                    $uri = (string) $uri;
                     parse_str((string) parse_url($uri, PHP_URL_QUERY), $parameters);
 
                     self::assertSame(
@@ -47,17 +109,26 @@ final class TransitClientTest extends TestCase
                 }),
             )
             ->willReturnCallback(
-                static fn (string $method, string $uri): RequestInterface => new Request($method, $uri),
+                static fn (string $method, UriInterface $uri): RequestInterface => new Request($method, $uri),
             );
 
         $httpClient = $this->createMock(ClientInterface::class);
         $httpClient
             ->expects(self::once())
             ->method('sendRequest')
-            ->with(self::isInstanceOf(RequestInterface::class))
+            ->with(self::callback(static function (RequestInterface $request): bool {
+                self::assertSame('ExampleApp/2.4 (+mailto:ops@example.org)', $request->getHeaderLine('User-Agent'));
+
+                return true;
+            }))
             ->willReturn($response);
 
-        $client = new TransitClient($httpClient, $requestFactory);
+        $client = new TransitClient(
+            $httpClient,
+            $requestFactory,
+            new HttpFactory(),
+            userAgent: 'ExampleApp/2.4 (+mailto:ops@example.org)',
+        );
         $result = $client->getRawTransits(
             new DateTimeImmutable('2026-01-15T12:30:45+02:00'),
             new DateTimeImmutable('2026-01-15T14:30:45+02:00'),
@@ -103,7 +174,7 @@ final class TransitClientTest extends TestCase
         $time = new DateTimeImmutable('2026-01-01');
 
         $this->expectException(InvalidTransitRequestException::class);
-        $this->expectExceptionMessage('start time must be before');
+        $this->expectExceptionMessageIsOrContains('start time must be before');
 
         $client->getRawTransits(
             $time,
@@ -123,8 +194,8 @@ final class TransitClientTest extends TestCase
             ->method('createRequest')
             ->with(
                 'GET',
-                self::callback(function (string $uri): bool {
-                    parse_str((string) parse_url($uri, PHP_URL_QUERY), $parameters);
+                self::callback(function (UriInterface $uri): bool {
+                    parse_str((string) $uri->getQuery(), $parameters);
                     self::assertSame('10', $parameters['COMMAND']);
                     self::assertSame('@sun', $parameters['CENTER']);
                     self::assertSame('1,9,31', $parameters['QUANTITIES']);
@@ -134,13 +205,13 @@ final class TransitClientTest extends TestCase
                 }),
             )
             ->willReturnCallback(
-                static fn (string $method, string $uri): RequestInterface => new Request($method, $uri),
+                static fn (string $method, UriInterface $uri): RequestInterface => new Request($method, $uri),
             );
 
         $httpClient = $this->createStub(ClientInterface::class);
         $httpClient->method('sendRequest')->willReturn($response);
 
-        $client = new TransitClient($httpClient, $requestFactory);
+        $client = new TransitClient($httpClient, $requestFactory, new HttpFactory());
 
         self::assertSame(
             'custom ephemeris',
@@ -174,8 +245,8 @@ final class TransitClientTest extends TestCase
                 ->with(
                     'GET',
                     self::callback(
-                        function (string $uri) use ($expected): bool {
-                            parse_str((string) parse_url($uri, PHP_URL_QUERY), $parameters);
+                        function (UriInterface $uri) use ($expected): bool {
+                            parse_str((string) $uri->getQuery(), $parameters);
                             self::assertSame($expected, $parameters['STEP_SIZE']);
 
                             return true;
@@ -183,7 +254,7 @@ final class TransitClientTest extends TestCase
                     ),
                 )
                 ->willReturnCallback(
-                    static fn (string $method, string $uri): RequestInterface => new Request($method, $uri),
+                    static fn (string $method, UriInterface $uri): RequestInterface => new Request($method, $uri),
                 );
 
             $httpClient = $this->createStub(ClientInterface::class);
@@ -191,7 +262,7 @@ final class TransitClientTest extends TestCase
                 ->method('sendRequest')
                 ->willReturn(new Response(200, [], Utils::streamFor($body)));
 
-            $client = new TransitClient($httpClient, $requestFactory);
+            $client = new TransitClient($httpClient, $requestFactory, new HttpFactory());
             self::assertSame(
                 'ephemeris',
                 $client->getRawTransits(
@@ -209,7 +280,7 @@ final class TransitClientTest extends TestCase
         $client = $this->createTransitClient(new Response(503));
 
         $this->expectException(HorizonsApiException::class);
-        $this->expectExceptionMessage('HTTP status 503');
+        $this->expectExceptionMessageIsOrContains('HTTP status 503');
 
         try {
             $client->getRawTransits(
@@ -233,7 +304,7 @@ final class TransitClientTest extends TestCase
         ));
 
         $this->expectException(HorizonsApiException::class);
-        $this->expectExceptionMessage('Horizons API error: invalid request');
+        $this->expectExceptionMessageIsOrContains('Horizons API error: invalid request');
 
         $client->getRawTransits(
             new DateTimeImmutable('2026-01-01'),
@@ -248,7 +319,7 @@ final class TransitClientTest extends TestCase
         $client = $this->createTransitClient(new Response(200, [], Utils::streamFor('not JSON')));
 
         $this->expectException(HorizonsResponseException::class);
-        $this->expectExceptionMessage('invalid JSON');
+        $this->expectExceptionMessageIsOrContains('invalid JSON');
 
         $client->getRawTransits(
             new DateTimeImmutable('2026-01-01'),
@@ -267,7 +338,7 @@ final class TransitClientTest extends TestCase
         ));
 
         $this->expectException(HorizonsResponseException::class);
-        $this->expectExceptionMessage('unexpected JSON response');
+        $this->expectExceptionMessageIsOrContains('unexpected JSON response');
 
         $client->getRawTransits(
             new DateTimeImmutable('2026-01-01'),
@@ -283,12 +354,12 @@ final class TransitClientTest extends TestCase
         $requestFactory
             ->method('createRequest')
             ->willReturnCallback(
-                static fn (string $method, string $uri): RequestInterface => new Request($method, $uri),
+                static fn (string $method, UriInterface $uri): RequestInterface => new Request($method, $uri),
             );
 
         $httpClient = $this->createStub(ClientInterface::class);
         $httpClient->method('sendRequest')->willReturn($response);
 
-        return new TransitClient($httpClient, $requestFactory);
+        return new TransitClient($httpClient, $requestFactory, new HttpFactory());
     }
 }

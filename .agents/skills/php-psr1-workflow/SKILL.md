@@ -7,6 +7,8 @@ description: Use when writing or reviewing PHP code for PSR-1 compliance, especi
 
 Use the [official PHP-FIG PSR-1 specification](https://www.php-fig.org/psr/psr-1/) as the source of truth. This repository also requires PSR-12, which includes PSR-1 requirements; follow PSR-12 for style details.
 
+For PHP code changes in this repository, also apply the `recursive-code-review` skill. The PHP standards workflow supplements that review workflow; it does not replace it.
+
 ## Checklist
 
 - Use only `<?php` and `<?=` PHP tags, and save PHP source as UTF-8 without a BOM.

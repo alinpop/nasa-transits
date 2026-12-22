@@ -27,7 +27,8 @@ final class TransitClientE2ETest extends TestCase
             'connect_timeout' => 10,
             'timeout' => 30,
         ]);
-        $transitClient = new TransitClient($httpClient, new HttpFactory());
+        $factory = new HttpFactory();
+        $transitClient = new TransitClient($httpClient, $factory, $factory);
         $utc = new DateTimeZone('UTC');
         $startTime = new DateTimeImmutable('2025-01-01 00:00:00', $utc);
         $endTime = new DateTimeImmutable('2025-01-01 02:00:00', $utc);

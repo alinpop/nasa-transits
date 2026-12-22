@@ -7,6 +7,10 @@ description: Require an independent review cycle for code changes in this reposi
 
 Use this workflow for every code change in this library, including changes to source, tests, build configuration, and code-related documentation.
 
+## Skill selection
+
+Before editing, identify the languages and task types involved, then read every available skill whose stated scope applies. Apply those workflow skills alongside this review workflow; this workflow does not replace language-specific or task-specific requirements. For example, PHP code changes also require the `php-psr1-workflow` skill.
+
 ## Review cycle
 
 1. Finish the requested implementation and run the applicable project checks before requesting review. Review the complete diff, including untracked files.
